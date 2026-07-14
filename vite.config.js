@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'path'
 
 export default defineConfig({
+  base: '/complaint-system/',
   plugins: [vue(), tailwindcss()],
   resolve: {
     alias: {
