@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>工单进度查询</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F5F7FA; }
+    .timeline-line { position: absolute; left: 15px; top: 0; bottom: 0; width: 2px; background-color: #E5E7EB; }
+    .timeline-node { position: relative; z-index: 1; }
+    .node-dot { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-center; }
+    .node-active { background-color: #4CC2E8; color: white; }
+    .node-completed { background-color: #38B09D; color: white; }
+    .node-pending { background-color: #E5E7EB; color: #9CA3AF; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="bg-gradient-to-r from-[#4CC2E8] to-[#3BA9D8] pt-8 pb-12 px-6">
+    <div class="text-center text-white">
+      <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-search text-2xl"></i>
+      </div>
+      <h1 class="text-xl font-bold">百景大赛·客诉智能工单中枢</h1>
+      <p class="text-sm opacity-80 mt-1">查询工单进度</p>
+    </div>
+  </div>
+
+  <div class="px-4 -mt-6">
+    <div class="bg-white rounded-2xl shadow-lg p-6">
+      <div class="relative">
+        <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+        <input type="text" v-model="searchQuery" placeholder="请输入工单ID或手机号查询" 
+          class="w-full pl-12 pr-4 py-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-[#4CC2E8] outline-none transition-all">
+      </div>
+      <button @click="searchTicket" class="w-full mt-4 px-4 py-4 bg-gradient-to-r from-[#4CC2E8] to-[#3BA9D8] text-white rounded-xl font-medium hover:opacity-90 transition-opacity">
+        查询工单
+      </button>
+    </div>
+
+    <div v-if="ticketFound" class="mt-6">
+      <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+        <div class="bg-[#4CC2E8]/5 px-6 py-4 border-b">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-sm text-[#4CC2E8] font-medium">工单编号</span>
+              <p class="font-bold text-[#0F2B5B] text-lg">{{ ticketInfo.id }}</p>
+            </div>
+            <span :class="priorityClass(ticketInfo.priority)" class="px-3 py-1 rounded-full text-xs font-medium">
+              {{ priorityText(ticketInfo.priority) }}
+            </span>
+          </div>
+        </div>
+
+        <div class="p-6">
+          <div class="relative">
+            <div class="timeline-line"></div>
+            <div class="space-y-8">
+              <div v-for="(step, index) in ticketInfo.timeline" :key="index" class="timeline-node flex gap-4">
+                <div :class="getDotClass(step.status)" class="node-dot flex-shrink-0">
+                  <i v-if="step.status === 'completed'" class="fas fa-check"></i>
+                  <i v-else-if="step.status === 'active'" class="fas fa-circle-notch fa-spin"></i>
+                  <i v-else class="fas fa-clock"></i>
+                </div>
+                <div class="flex-1 pt-2">
+                  <p :class="step.status === 'pending' ? 'text-gray-400' : 'font-medium text-gray-800'">{{ step.title }}</p>
+                  <p v-if="step.content" :class="step.status === 'pending' ? 'text-gray-300' : 'text-sm text-gray-500 mt-1'">{{ step.content }}</p>
+                  <p :class="step.status === 'pending' ? 'text-gray-300' : 'text-xs text-gray-400 mt-2'">{{ step.time }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-8 p-4 bg-gray-50 rounded-xl">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 bg-[#4CC2E8]/10 rounded-full flex items-center justify-center">
+                <i class="fas fa-phone text-[#4CC2E8]"></i>
+              </div>
+              <div>
+                <p class="text-sm text-gray-500">处理专员</p>
+                <p class="font-medium text-gray-800">{{ ticketInfo.agentName }}</p>
+              </div>
+              <a :href="'tel:' + ticketInfo.agentPhone" class="ml-auto px-4 py-2 bg-[#4CC2E8]/10 text-[#4CC2E8] rounded-lg text-sm font-medium">
+                拨打电话
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="!ticketFound && searched" class="mt-6 bg-white rounded-2xl shadow-lg p-12 text-center">
+      <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-search text-gray-400 text-3xl"></i>
+      </div>
+      <p class="text-gray-500">未找到相关工单</p>
+      <p class="text-sm text-gray-400 mt-2">请检查工单ID或手机号是否正确</p>
+    </div>
+
+    <div class="mt-6">
+      <div class="bg-white rounded-xl p-4 shadow-sm">
+        <h3 class="text-sm font-medium text-gray-700 mb-3">快捷操作</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <a href="submit.html" class="flex items-center justify-center gap-2 px-4 py-3 bg-[#4CC2E8]/5 text-[#4CC2E8] rounded-xl text-sm font-medium">
+            <i class="fas fa-plus-circle"></i>
+            提交新反馈
+          </a>
+          <button class="flex items-center justify-center gap-2 px-4 py-3 bg-gray-50 text-gray-600 rounded-xl text-sm font-medium">
+            <i class="fas fa-phone"></i>
+            联系客服
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fixed bottom-0 left-0 right-0 bg-white border-t px-6 py-3 flex items-center justify-center gap-3">
+      <button class="flex items-center gap-2 text-gray-600">
+        <i class="fas fa-phone"></i>
+        <span>400-888-8888</span>
+      </button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <script>
+    const { createApp } = Vue
+
+    createApp({
+      data() {
+        return {
+          searchQuery: '',
+          searched: false,
+          ticketFound: false,
+          ticketInfo: {
+            id: '',
+            priority: '',
+            agentName: '',
+            agentPhone: '',
+            timeline: []
+          }
+        }
+      },
+      methods: {
+        searchTicket() {
+          if (!this.searchQuery.trim()) {
+            alert('请输入工单ID或手机号')
+            return
+          }
+          this.searched = true
+          this.ticketFound = true
+          this.ticketInfo = {
+            id: 'TK20260713001',
+            priority: 'high',
+            agentName: '张工程师',
+            agentPhone: '13800138000',
+            timeline: [
+              { 
+                title: '工单提交成功', 
+                content: '尊敬的客户，您反馈的屏幕花屏问题可能是显示模块接触不良。请先尝试重启设备，若问题仍存在，请联系技术支持热线400-888-8888', 
+                time: '2026-07-13 09:23:45',
+                status: 'completed'
+              },
+              { 
+                title: 'AI智能定级完成', 
+                content: '故障分类：硬件损坏，自动定级：高优先级，已分发至技术支持组', 
+                time: '2026-07-13 09:25:12',
+                status: 'completed'
+              },
+              { 
+                title: '技术支持组已接收', 
+                content: '工程师张工已接收工单，正在处理中', 
+                time: '2026-07-13 09:30:00',
+                status: 'active'
+              },
+              { 
+                title: '处理完成', 
+                content: '', 
+                time: '',
+                status: 'pending'
+              }
+            ]
+          }
+        },
+        priorityClass(priority) {
+          const classes = {
+            high: 'bg-red-100 text-red-600',
+            medium: 'bg-orange-100 text-orange-600',
+            low: 'bg-green-100 text-green-600'
+          }
+          return classes[priority] || ''
+        },
+        priorityText(priority) {
+          const texts = {
+            high: '高优先级',
+            medium: '中优先级',
+            low: '低优先级'
+          }
+          return texts[priority] || ''
+        },
+        getDotClass(status) {
+          const classes = {
+            completed: 'node-completed',
+            active: 'node-active',
+            pending: 'node-pending'
+          }
+          return 'node-dot ' + (classes[status] || '')
+        }
+      }
+    }).mount('#app')
+  </script>
+</body>
+</html>

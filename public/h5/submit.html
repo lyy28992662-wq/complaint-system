@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>客诉反馈提交</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F5F7FA; }
+    .step-active { background-color: #4CC2E8; color: white; }
+    .step-inactive { background-color: #E5E7EB; color: #666; }
+    .upload-zone { border: 2px dashed #4CC2E8; }
+    .upload-zone.dragover { border-color: #3BA9D8; background-color: #E8F4F8; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="bg-gradient-to-r from-[#4CC2E8] to-[#3BA9D8] pt-8 pb-12 px-6">
+    <div class="text-center text-white">
+      <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-headset text-2xl"></i>
+      </div>
+      <h1 class="text-xl font-bold">百景大赛·客诉智能工单中枢</h1>
+      <p class="text-sm opacity-80 mt-1">一键提交故障反馈</p>
+    </div>
+  </div>
+
+  <div class="px-4 -mt-6">
+    <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b">
+        <div class="flex items-center gap-2">
+          <div :class="currentStep >= 1 ? 'step-active' : 'step-inactive'" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">1</div>
+          <span :class="currentStep >= 1 ? 'text-[#0F2B5B] font-medium' : 'text-gray-400'">订单信息</span>
+        </div>
+        <div class="w-16 h-0.5 bg-gray-200"></div>
+        <div class="flex items-center gap-2">
+          <div :class="currentStep >= 2 ? 'step-active' : 'step-inactive'" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">2</div>
+          <span :class="currentStep >= 2 ? 'text-[#0F2B5B] font-medium' : 'text-gray-400'">故障描述</span>
+        </div>
+        <div class="w-16 h-0.5 bg-gray-200"></div>
+        <div class="flex items-center gap-2">
+          <div :class="currentStep >= 3 ? 'step-active' : 'step-inactive'" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">3</div>
+          <span :class="currentStep >= 3 ? 'text-[#0F2B5B] font-medium' : 'text-gray-400'">上传证据</span>
+        </div>
+      </div>
+
+      <div class="p-6">
+        <div v-if="currentStep === 1">
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">订单编号</label>
+              <input type="text" v-model="form.orderNo" placeholder="请输入订单编号" 
+                class="w-full px-4 py-3 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-[#4CC2E8] outline-none transition-all">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">购买设备型号</label>
+              <input type="text" v-model="form.deviceModel" placeholder="请输入设备型号" 
+                class="w-full px-4 py-3 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-[#4CC2E8] outline-none transition-all">
+            </div>
+          </div>
+        </div>
+
+        <div v-if="currentStep === 2">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">故障描述</label>
+            <textarea v-model="form.description" placeholder="请详细描述设备故障情况..." rows="5"
+              class="w-full px-4 py-3 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-[#4CC2E8] outline-none transition-all resize-none"></textarea>
+            <div class="flex items-center justify-end mt-2">
+              <button class="text-[#4CC2E8] text-sm flex items-center gap-1">
+                <i class="fas fa-microphone"></i> 语音输入
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="currentStep === 3">
+          <label class="block text-sm font-medium text-gray-700 mb-2">上传证据（图片/视频）</label>
+          <div 
+            class="upload-zone rounded-xl p-8 text-center cursor-pointer"
+            @click="triggerUpload"
+            @dragover.prevent="isDragover = true"
+            @dragleave="isDragover = false"
+            @drop.prevent="isDragover = false"
+            :class="{ 'dragover': isDragover }"
+          >
+            <div class="w-16 h-16 bg-[#4CC2E8]/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <i class="fas fa-camera text-[#4CC2E8] text-2xl"></i>
+            </div>
+            <p class="text-gray-600 font-medium">点击拍照或选择相册</p>
+            <p class="text-gray-400 text-sm mt-1">支持图片和视频，上传设备铭牌可自动核验质保</p>
+          </div>
+          <div v-if="form.images.length > 0" class="flex gap-3 mt-4 overflow-x-auto pb-2">
+            <div v-for="(img, index) in form.images" :key="index" class="relative flex-shrink-0">
+              <div class="w-24 h-24 bg-gray-100 rounded-xl flex items-center justify-center">
+                <i class="fas fa-image text-gray-400"></i>
+              </div>
+              <button @click="removeImage(index)" class="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center">
+                <i class="fas fa-times text-xs"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 pb-6 flex gap-3">
+        <button v-if="currentStep > 1" @click="prevStep" 
+          class="flex-1 px-4 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition-colors">
+          上一步
+        </button>
+        <button v-if="currentStep < 3" @click="nextStep" 
+          class="flex-1 px-4 py-3 bg-gradient-to-r from-[#4CC2E8] to-[#3BA9D8] text-white rounded-xl font-medium hover:opacity-90 transition-opacity">
+          下一步
+        </button>
+        <button v-if="currentStep === 3" @click="submitForm" 
+          class="flex-1 px-4 py-3 bg-gradient-to-r from-[#4CC2E8] to-[#3BA9D8] text-white rounded-xl font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
+          <span v-if="!submitting">提交反馈</span>
+          <span v-else class="flex items-center gap-2">
+            <i class="fas fa-spinner fa-spin"></i> 智能解析中...
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-6">
+      <h3 class="text-sm font-medium text-gray-700 mb-3">常见问题自助排障</h3>
+      <div class="space-y-2">
+        <div v-for="faq in faqs" :key="faq.title" class="bg-white rounded-xl p-4 shadow-sm">
+          <div class="flex items-center justify-between cursor-pointer" @click="toggleFaq(faq)">
+            <span class="text-sm font-medium text-gray-700">{{ faq.title }}</span>
+            <i :class="faq.expanded ? 'fas fa-chevron-up' : 'fas fa-chevron-down'" class="text-gray-400 text-sm"></i>
+          </div>
+          <p v-if="faq.expanded" class="text-sm text-gray-500 mt-2">{{ faq.content }}</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="fixed bottom-0 left-0 right-0 bg-white border-t px-6 py-3 flex items-center justify-center gap-3">
+      <button class="flex items-center gap-2 text-gray-600">
+        <i class="fas fa-phone"></i>
+        <span>400-888-8888</span>
+      </button>
+    </div>
+  </div>
+
+  <div v-if="showSuccess" class="fixed inset-0 bg-black/50 flex items-center justify-center px-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center animate-bounce-in">
+      <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-check text-green-500 text-4xl"></i>
+      </div>
+      <h3 class="text-xl font-bold text-gray-800 mb-2">提交成功</h3>
+      <p class="text-gray-500 text-sm mb-4">AI智能客服已自动下发排障指引</p>
+      <div class="bg-[#4CC2E8]/5 rounded-xl p-4 mb-4">
+        <p class="text-sm text-gray-600">{{ autoReply }}</p>
+      </div>
+      <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl mb-4">
+        <span class="text-sm text-gray-500">工单查询码</span>
+        <span class="font-bold text-[#0F2B5B]">{{ ticketCode }}</span>
+      </div>
+      <button @click="showSuccess = false" class="w-full px-4 py-3 bg-gradient-to-r from-[#4CC2E8] to-[#3BA9D8] text-white rounded-xl font-medium">
+        我知道了
+      </button>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" multiple accept="image/*,video/*" class="hidden" @change="handleFileSelect">
+
+  <script>
+    const { createApp } = Vue
+
+    createApp({
+      data() {
+        return {
+          currentStep: 1,
+          isDragover: false,
+          submitting: false,
+          showSuccess: false,
+          ticketCode: '',
+          autoReply: '',
+          form: {
+            orderNo: '',
+            deviceModel: '',
+            description: '',
+            images: []
+          },
+          faqs: [
+            { title: '设备漏电怎么办？', content: '请立即断电并远离设备，我们的安全工程师将尽快与您联系处理。', expanded: false },
+            { title: '缺少配件如何处理？', content: '关于缺少配件的问题，我们将在24小时内为您补发，请保持手机畅通以便快递联系。', expanded: false },
+            { title: '无法连接WiFi？', content: '请尝试以下步骤：1. 重启路由器；2. 忘记WiFi重新连接；3. 检查设备WiFi开关是否打开。', expanded: false },
+            { title: '屏幕花屏怎么解决？', content: '屏幕花屏可能是显示模块接触不良。请先尝试重启设备，若问题仍存在，请联系技术支持。', expanded: false }
+          ]
+        }
+      },
+      methods: {
+        nextStep() {
+          if (this.currentStep < 3) {
+            this.currentStep++
+          }
+        },
+        prevStep() {
+          if (this.currentStep > 1) {
+            this.currentStep--
+          }
+        },
+        toggleFaq(faq) {
+          faq.expanded = !faq.expanded
+        },
+        triggerUpload() {
+          document.getElementById('fileInput').click()
+        },
+        handleFileSelect(event) {
+          const files = Array.from(event.target.files)
+          files.forEach(file => {
+            this.form.images.push(file.name)
+          })
+        },
+        removeImage(index) {
+          this.form.images.splice(index, 1)
+        },
+        submitForm() {
+          this.submitting = true
+          setTimeout(() => {
+            this.submitting = false
+            this.ticketCode = 'TK' + Date.now().toString().slice(-8)
+            this.autoReply = '尊敬的客户，您反馈的问题已收到。AI智能客服已为您自动下发排障指引：请先尝试重启设备，检查相关连接线是否插好。如果问题仍未解决，我们的技术支持人员将在1小时内与您联系。'
+            this.showSuccess = true
+            this.form = { orderNo: '', deviceModel: '', description: '', images: [] }
+            this.currentStep = 1
+          }, 2000)
+        }
+      }
+    }).mount('#app')
+  </script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</body>
+</html>
